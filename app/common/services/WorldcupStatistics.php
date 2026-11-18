@@ -18,7 +18,7 @@ class WorldcupStatistics {
         }
         $cards=(new \yii\db\Query())->select(['e.id','e.match_id','e.player_id','e.team_id','e.type'])->from(['e'=>'wc_data_event'])
             ->innerJoin(['m'=>'wc_data_match'],'m.id=e.match_id')
-            ->where(['m.tournament_id'=>$tournamentId,'m.status'=>'finished','e.type'=>['yellow_card','red_card']])
+            ->where(['m.tournament_id'=>$tournamentId,'m.status'=>'finished','e.type'=>['yellow_card','second_yellow_card','red_card']])
             ->andWhere(['not',['m.group_id'=>null]])->all();
         $discipline=[];
         foreach ($cards as $card) {
@@ -28,9 +28,7 @@ class WorldcupStatistics {
         }
         $fair=[];
         foreach ($discipline as $entry) {
-            $yellow=$entry['yellow_card']??0;$red=$entry['red_card']??0;
-            // 同场同球员仅使用一次扣分；现有事件未区分两黄变红与黄牌后直接红牌。
-            $deduction=$red?($yellow?3:4):$yellow;
+            $deduction=self::disciplineDeduction($entry);
             $fair[$entry['team_id']]=($fair[$entry['team_id']]??0)-$deduction;
         }
         $result=array_values($table);
@@ -70,6 +68,12 @@ class WorldcupStatistics {
             }
         }
         return $result;
+    }
+    /** 同一球员同一场比赛只计一种纪律分，遵循2022世界杯规则。 */
+    public static function disciplineDeduction(array $cards): int {
+        if (!empty($cards['red_card'])) return !empty($cards['yellow_card']) ? 5 : 4;
+        if (!empty($cards['second_yellow_card']) || ($cards['yellow_card']??0)>=2) return 3;
+        return !empty($cards['yellow_card']) ? 1 : 0;
     }
     /** 判断两队是否需要进入相互战绩比较。 */
     private static function sameOverall(array $a,array $b): bool {

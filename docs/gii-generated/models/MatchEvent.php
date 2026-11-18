@@ -1,4 +1,10 @@
 <?php
+/**
+ * 用途：Yii2 Gii生成示例，供模型与CRUD实现对照。
+ * 文件：docs/gii-generated/models/MatchEvent.php
+ * 维护成员：王乐之（2411302）；保留原生成内容与署名。
+ */
+
 
 namespace common\models\gii;
 

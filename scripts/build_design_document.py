@@ -18,6 +18,12 @@ for match in re.finditer(r'CREATE TABLE `([^`]+)` \((.*?)\n\) ENGINE=',sql,re.S)
     tables.append((name,columns,indexes,foreign))
 assert len(tables)==20,len(tables)
 fig=root/'figures';fig.mkdir(exist_ok=True)
+def relationship(parent,child,field):
+    body=re.search(r'CREATE TABLE `'+re.escape(child)+r'` \((.*?)\n\) ENGINE=',sql,re.S)[1]
+    declaration=re.search(r'`'+re.escape(field)+r'` ([^\n]+)',body)[1]
+    left='||' if 'NOT NULL' in declaration else '|o'
+    right='o|' if re.search(r'UNIQUE KEY `[^`]+` \(`'+re.escape(field)+r'`\)',body) else 'o{'
+    return left+'--'+right
 er=['erDiagram']
 for name,columns,indexes,foreign in tables:
     er.append('    '+name+' {')
@@ -25,13 +31,23 @@ for name,columns,indexes,foreign in tables:
         typ=re.match(r'\w+',decl)[0]
         er.append(f'        {typ} {field}'+(' PK' if field=='id' else ''))
     er.append('    }')
-    for field,target,targetfield in foreign:er.append(f'    {target} ||--o{{ {name} : "{field}"')
+    for field,target,targetfield in foreign:er.append(f'    {target} {relationship(target,name,field)} {name} : "{field}"')
 (fig/'绿茵数据团队_20表ER图(2413581_2411302).mmd').write_text('\n'.join(er)+'\n',encoding='utf-8')
+public={'wc_sys_user','wc_sys_team','wc_sys_member','wc_content_announcement','wc_sys_assignment','wc_sys_audit','wc_sys_notification','wc_fan_post','wc_fan_comment'}
+for filename,selected in [('37_public_er',public),('38_worldcup_er',{x[0] for x in tables}-public)]:
+    edges=[(target,name,field) for name,columns,indexes,foreign in tables if name in selected for field,target,key in foreign]
+    nodes=selected|{x[0] for x in edges};alias={x:x.removeprefix('wc_') for x in nodes}
+    diagram=['erDiagram']
+    for name in sorted(nodes):diagram.extend(['    '+alias[name]+' {','        bigint id PK','    }'])
+    for parent,child,field in edges:diagram.append(f'    {alias[parent]} {relationship(parent,child,field)} {alias[child]} : "{field}"')
+    (fig/(filename+'.mmd')).write_text('\n'.join(diagram)+'\n',encoding='utf-8')
 modules='''flowchart LR
   V[访客] --> Q[赛事查询]
   V --> C[球迷社区]
   U[登录成员] --> F[球队与比赛收藏]
   U --> C
+  U --> N[赛事关注通知]
+  N --> DB
   A[管理员] --> M[赛事后台维护]
   A --> I[数据导入]
   A --> R[审核公告与日志]
@@ -65,10 +81,6 @@ for name,columns,indexes,foreign in tables:
     for field,decl,comment in columns:doc.append(f'|`{field}`|`{decl}`|{comment}|')
     doc.extend(['', '索引：'+('；'.join(f'`{key}` ({fields})' for key,fields in indexes) or '仅主键')+'。'])
     doc.append('外键：'+('；'.join(f'`{field}` → `{target}.{key}`' for field,target,key in foreign) or '无')+'。')
-doc.extend(['','## 统计口径','','- 小组积分按常规时间比分计：胜3、平1、负0；先比较积分、净胜球、进球数。若仍相同，需结合相互赛果及公平竞赛分进一步人工核对。','- 球队正式进球为常规时间加加时赛，不包含点球大战；乌龙球计入受益球队。','- 射手榜仅统计 `goal`、`penalty_goal`；不计乌龙球、点球大战命中。','- 图表查询每次从 MySQL 聚合；届次、阶段、球队筛选由服务器校验。','','## 数据来源与许可','','- 原始赛果与事件：OpenFootball 2022 数据，仓库声明 CC0-1.0。','- 球员阵容：stiles/world-cup 2022 `players.csv`，仓库代码 MIT，数据来自公开 FIFA API；使用时保留来源，并遵守 FIFA 数据再利用条款。','- 下载 URL、字节数和 SHA256 见 `data/raw/sources.json`。','- 4处原始赛程省略时间，沿用同日上一场时间，并在导入预览中显式提示。','','## Gii 与运行证据','','当前环境未提供 PHP、Yii Gii 可运行实例；模型初始代码由仓库内生成脚本产生，不能冒称 Gii 实际生成。需在课程环境运行 Gii 后补真实截图和修改记录。',''])
+doc.extend(['','## 统计口径','','- 小组积分按常规时间比分计：胜3、平1、负0；依次比较总积分、净胜球、进球数、相互比赛积分、相互净胜球、相互进球数和纪律分；完全并列显示抽签状态。','- 同一球员同一场黄牌扣1分、两黄变红扣3分、直接红牌扣4分、黄牌后直接红牌扣5分，按一种类别计分。','- 射手榜统计goal和penalty_goal，排除乌龙球和点球大战；四类动态图表按筛选从MySQL聚合。','','## 赛事关注通知','','- 收藏比赛发送当前赛况；后台编辑和导入提交后的赛程、状态与比分变化通知比赛及两队收藏者。','- 接收人按用户合并；dedup_key由比赛、用户和状态摘要组成，唯一索引防止重复通知。','- 我的收藏展示本人最近十条通知，后台显示接收人、邮件渠道和状态。','','## 数据来源与许可','','- 原始赛果与事件：OpenFootball 2022，CC0-1.0。','- 球员阵容：stiles/world-cup 2022 players.csv；来源URL和摘要见data/raw/sources.json。','- 四场开赛时间按FIFA Training Centre逐场报告核对，记录见data/raw/verified_kickoff_times.json；Asia/Qatar转换UTC后入库。','- 纪律分规则：https://www.fifa.com/en/articles/ten-queries-about-qatar-2022-world-cup/ 。','','## Gii与设计文件','','已执行Yii Gii CLI，生成11个Model与FootballMatch CRUD基线；生成文件在docs/gii-generated，页面截图在figures/33_gii.png。正式设计TeX/PDF位于data/team。',''])
 (root/'docs/绿茵数据团队_数据库与赛事模块设计(2413581_2411302).md').write_text('\n'.join(doc),encoding='utf-8')
-design=root/'docs/绿茵数据团队_数据库与赛事模块设计(2413581_2411302).md'
-current=design.read_text(encoding='utf-8')
-current=current.replace('当前环境未提供 PHP、Yii Gii 可运行实例；模型初始代码由仓库内生成脚本产生，不能冒称 Gii 实际生成。需在课程环境运行 Gii 后补真实截图和修改记录。','已在 PHP 8.3.37 / MySQL 8.0.46 的实际运行环境中执行 Yii Gii CLI，生成 11 个 Model 与 FootballMatch CRUD 基线；原始生成文件保存在 `docs/gii-generated/`，运行中的业务模型保留手工验证、关联和权限适配。后台 Gii 页面真实截图见 `figures/33_gii.png`。')
-design.write_text(current,encoding='utf-8')
 print('tables',len(tables),'columns',sum(len(x[1]) for x in tables))

@@ -2531,7 +2531,7 @@
           "player": "Vincent Aboubakar",
           "minute": 90,
           "added_minute": 3,
-          "type": "red_card"
+          "type": "second_yellow_card"
         },
         {
           "team": "Brazil",
@@ -3724,7 +3724,7 @@
           "player": "Denzel Dumfries",
           "minute": 129,
           "added_minute": 0,
-          "type": "red_card"
+          "type": "second_yellow_card"
         },
         {
           "team": "Netherlands",
@@ -3918,7 +3918,7 @@
           "player": "Walid Cheddira",
           "minute": 90,
           "added_minute": 3,
-          "type": "red_card"
+          "type": "second_yellow_card"
         },
         {
           "team": "Portugal",
@@ -4333,10 +4333,5 @@
       ]
     }
   ],
-  "warnings": [
-    "worldcup_2022.txt:48 缺少开球时间，沿用同日上一场时间 18:00",
-    "worldcup_2022.txt:102 缺少开球时间，沿用同日上一场时间 18:00",
-    "worldcup_2022.txt:121 缺少开球时间，沿用同日上一场时间 22:00",
-    "worldcup_2022.txt:182 缺少开球时间，沿用同日上一场时间 18:00"
-  ]
+  "warnings": []
 }

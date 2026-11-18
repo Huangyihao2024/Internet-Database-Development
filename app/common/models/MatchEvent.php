@@ -16,7 +16,7 @@ class MatchEvent extends \yii\db\ActiveRecord {
         [[], 'safe'],
         [['type'], 'string', 'max'=>30],
         [['source_key'], 'string', 'max'=>160],
-        [['type'], 'in', 'range'=>['goal','penalty_goal','own_goal','yellow_card','red_card','shootout_goal','shootout_miss']],
+        [['type'], 'in', 'range'=>['goal','penalty_goal','own_goal','yellow_card','second_yellow_card','red_card','shootout_goal','shootout_miss']],
         [['id'], 'integer'],
         [['created_at','updated_at'], 'safe'],
     ]; }

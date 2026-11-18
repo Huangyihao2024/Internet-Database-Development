@@ -4,9 +4,14 @@ namespace common\services;
 use Yii;
 use common\models\{User,Notification};
 class NotificationService {
- public static function notifyUser(int $uid,string $subject,string $content):bool {
+ public static function notifyUser(int $uid,string $subject,string $content,?string $dedupKey=null):bool {
   $user=User::findOne($uid);if(!$user)return false;
-  $n=new Notification();$n->user_id=$uid;$n->subject=mb_substr($subject,0,255);$n->content=$content;$n->channel='file';$n->status='pending';$n->save(false);
+  if($dedupKey!==null && ($existing=Notification::findOne(['dedup_key'=>$dedupKey])))return $existing->status==='sent';
+  $n=new Notification();$n->user_id=$uid;$n->subject=mb_substr($subject,0,255);$n->content=$content;$n->channel='file';$n->status='pending';$n->dedup_key=$dedupKey;
+  try{$n->save(false);}catch(\yii\db\IntegrityException $e){
+   if($dedupKey!==null && ($existing=Notification::findOne(['dedup_key'=>$dedupKey])))return $existing->status==='sent';
+   throw $e;
+  }
   try{
    Yii::$app->mailer->useFileTransport=!(Yii::$app->params['allowExternalEmail']??false);
    $ok=Yii::$app->mailer->compose()->setFrom(Yii::$app->params['senderEmail']??'noreply@example.invalid')->setTo($user->email)->setSubject($subject)->setTextBody($content)->send();

@@ -1,0 +1,42 @@
+erDiagram
+    content_announcement {
+        bigint id PK
+    }
+    data_match {
+        bigint id PK
+    }
+    fan_comment {
+        bigint id PK
+    }
+    fan_post {
+        bigint id PK
+    }
+    sys_assignment {
+        bigint id PK
+    }
+    sys_audit {
+        bigint id PK
+    }
+    sys_member {
+        bigint id PK
+    }
+    sys_notification {
+        bigint id PK
+    }
+    sys_team {
+        bigint id PK
+    }
+    sys_user {
+        bigint id PK
+    }
+    sys_user ||--o| sys_member : "user_id"
+    sys_team ||--o{ sys_member : "team_id"
+    sys_user ||--o{ content_announcement : "author_id"
+    sys_user ||--o{ sys_assignment : "owner_id"
+    sys_user ||--o{ sys_audit : "actor_id"
+    sys_user ||--o{ sys_notification : "user_id"
+    sys_user ||--o{ fan_post : "user_id"
+    data_match |o--o{ fan_post : "match_id"
+    fan_post ||--o{ fan_comment : "post_id"
+    sys_user ||--o{ fan_comment : "user_id"
+    fan_comment |o--o{ fan_comment : "parent_id"

@@ -29,7 +29,7 @@ erDiagram
         datetime created_at
         datetime updated_at
     }
-    wc_sys_user ||--o{ wc_sys_member : "user_id"
+    wc_sys_user ||--o| wc_sys_member : "user_id"
     wc_sys_team ||--o{ wc_sys_member : "team_id"
     wc_content_announcement {
         bigint id PK
@@ -68,6 +68,7 @@ erDiagram
         bigint id PK
         bigint user_id
         varchar subject
+        varchar dedup_key
         text content
         varchar channel
         varchar status
@@ -144,7 +145,7 @@ erDiagram
     wc_data_tournament ||--o{ wc_data_squad : "tournament_id"
     wc_data_team ||--o{ wc_data_squad : "team_id"
     wc_data_player ||--o{ wc_data_squad : "player_id"
-    wc_data_group ||--o{ wc_data_squad : "group_id"
+    wc_data_group |o--o{ wc_data_squad : "group_id"
     wc_data_match {
         bigint id PK
         bigint tournament_id
@@ -168,7 +169,7 @@ erDiagram
     }
     wc_data_tournament ||--o{ wc_data_match : "tournament_id"
     wc_data_stage ||--o{ wc_data_match : "stage_id"
-    wc_data_group ||--o{ wc_data_match : "group_id"
+    wc_data_group |o--o{ wc_data_match : "group_id"
     wc_data_stadium ||--o{ wc_data_match : "stadium_id"
     wc_data_team ||--o{ wc_data_match : "home_team_id"
     wc_data_team ||--o{ wc_data_match : "away_team_id"
@@ -185,7 +186,7 @@ erDiagram
         datetime updated_at
     }
     wc_data_match ||--o{ wc_data_event : "match_id"
-    wc_data_player ||--o{ wc_data_event : "player_id"
+    wc_data_player |o--o{ wc_data_event : "player_id"
     wc_data_team ||--o{ wc_data_event : "team_id"
     wc_fan_post {
         bigint id PK
@@ -198,7 +199,7 @@ erDiagram
         datetime updated_at
     }
     wc_sys_user ||--o{ wc_fan_post : "user_id"
-    wc_data_match ||--o{ wc_fan_post : "match_id"
+    wc_data_match |o--o{ wc_fan_post : "match_id"
     wc_fan_comment {
         bigint id PK
         bigint post_id
@@ -211,7 +212,7 @@ erDiagram
     }
     wc_fan_post ||--o{ wc_fan_comment : "post_id"
     wc_sys_user ||--o{ wc_fan_comment : "user_id"
-    wc_fan_comment ||--o{ wc_fan_comment : "parent_id"
+    wc_fan_comment |o--o{ wc_fan_comment : "parent_id"
     wc_fan_team_favorite {
         bigint id PK
         bigint user_id

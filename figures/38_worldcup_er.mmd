@@ -1,0 +1,57 @@
+erDiagram
+    data_event {
+        bigint id PK
+    }
+    data_group {
+        bigint id PK
+    }
+    data_match {
+        bigint id PK
+    }
+    data_player {
+        bigint id PK
+    }
+    data_squad {
+        bigint id PK
+    }
+    data_stadium {
+        bigint id PK
+    }
+    data_stage {
+        bigint id PK
+    }
+    data_team {
+        bigint id PK
+    }
+    data_tournament {
+        bigint id PK
+    }
+    fan_match_favorite {
+        bigint id PK
+    }
+    fan_team_favorite {
+        bigint id PK
+    }
+    sys_user {
+        bigint id PK
+    }
+    data_tournament ||--o{ data_stage : "tournament_id"
+    data_tournament ||--o{ data_group : "tournament_id"
+    data_team ||--o{ data_player : "nationality_team_id"
+    data_tournament ||--o{ data_squad : "tournament_id"
+    data_team ||--o{ data_squad : "team_id"
+    data_player ||--o{ data_squad : "player_id"
+    data_group |o--o{ data_squad : "group_id"
+    data_tournament ||--o{ data_match : "tournament_id"
+    data_stage ||--o{ data_match : "stage_id"
+    data_group |o--o{ data_match : "group_id"
+    data_stadium ||--o{ data_match : "stadium_id"
+    data_team ||--o{ data_match : "home_team_id"
+    data_team ||--o{ data_match : "away_team_id"
+    data_match ||--o{ data_event : "match_id"
+    data_player |o--o{ data_event : "player_id"
+    data_team ||--o{ data_event : "team_id"
+    sys_user ||--o{ fan_team_favorite : "user_id"
+    data_team ||--o{ fan_team_favorite : "team_id"
+    sys_user ||--o{ fan_match_favorite : "user_id"
+    data_match ||--o{ fan_match_favorite : "match_id"

@@ -90,6 +90,7 @@ CREATE TABLE `wc_sys_notification` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
   `user_id` bigint NOT NULL COMMENT '接收人',
   `subject` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '主题',
+  `dedup_key` varchar(160) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '业务通知去重键',
   `content` text COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '通知内容',
   `channel` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'file' COMMENT '投递渠道',
   `status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pending' COMMENT '投递状态',
@@ -97,6 +98,7 @@ CREATE TABLE `wc_sys_notification` (
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),
   KEY `user_id` (`user_id`),
+  UNIQUE KEY `uq_notification_dedup` (`dedup_key`),
   CONSTRAINT `wc_sys_notification_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `wc_sys_user` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='通知记录';
 

@@ -91,13 +91,35 @@ AdminController在后台写操作结束后调用AuditLog，社区提交与撤下
 \caption{作业下载中心}
 \end{figure}
 
-\section{代码、目录与提交}
-项目按MVC组织，公共接口、业务文件和提交记录如下。Git按框架、账户、赛事、社区、部署与文档等任务组织提交。
+\clearpage
+\section{任务协作、代码与提交}
+团队通过Tower分配公共模块、赛事模块、文档与演示任务，分别设置负责人并维护任务状态。任务列表如下。
 
 \begin{figure}[H]\centering
-\includegraphics[width=\linewidth,height=.32\textheight,keepaspectratio]{../../figures/15_git.png}
-\caption{Git提交记录}
+\includegraphics[width=\linewidth,height=.49\textheight,keepaspectratio]{../../figures/tower_tasks.png}
+\caption{Tower任务分工：账户、社区、赛事、文档与展示}
 \end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth,height=.17\textheight,keepaspectratio]{../../figures/tower_tasks_02.png}
+\caption{Tower协作任务：联调、交付核对与赛事通知}
+\end{figure}
+
+\clearpage
+Git提交按框架、账户、赛事、社区、通知、部署与文档等任务组织。项目仓库：\url{https://github.com/Huangyihao2024/Internet-Database-Development}。两名成员的提交记录如下。
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth,height=.44\textheight,keepaspectratio]{../../figures/github_commits_01.png}
+\caption{GitHub提交记录：框架与业务模块}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth,height=.24\textheight,keepaspectratio]{../../figures/github_commits_02.png}
+\caption{GitHub提交记录：部署、验收与文档整合}
+\end{figure}
+
+\clearpage
+项目按MVC组织，主要目录与社区Model代码如下。
 
 \begin{figure}[H]\centering
 \includegraphics[width=\linewidth,height=.25\textheight,keepaspectratio]{../../figures/16_tree.png}
@@ -117,22 +139,36 @@ AdminController在后台写操作结束后调用AuditLog，社区提交与撤下
 查询参数通过QueryInput统一检查类型和编号，空筛选项表示全部；日期检查实际年月日，GET表单使用固定路由。数据来源校验覆盖文件摘要、64场唯一对阵、32队、8球场、172个正式进球及逐场比分和事件一致性。导入事务按自然键更新；重复导入保持64场、831名球员与438项事件。公共社区在导入后可从比赛下拉项关联话题。
 
 \begin{figure}[H]\centering
-\includegraphics[width=\linewidth,height=.28\textheight,keepaspectratio]{../../figures/19_matches.png}
+\includegraphics[width=\linewidth,height=.23\textheight,keepaspectratio]{../../figures/19_matches.png}
 \caption{比赛查询与阶段筛选}
 \end{figure}
 
 \begin{figure}[H]\centering
-\includegraphics[width=\linewidth,height=.36\textheight,keepaspectratio]{../../figures/27_charts.png}
+\includegraphics[width=\linewidth,height=.29\textheight,keepaspectratio]{../../figures/27_charts.png}
 \caption{世界杯四类统计图表}
 \end{figure}
 
 一键部署先校验源文件摘要和统计口径，首次建库自动导入赛事。已有届次保留管理端修改并检查场次数量。部署完成后检查比赛、球队、球员、积分、图表、社区与下载入口。普通成员收藏和后台赛事维护分别通过前后台会话验证。
 
 \begin{figure}[H]\centering
-\includegraphics[width=\linewidth,height=.27\textheight,keepaspectratio]{../../figures/30_admin_import.png}
+\includegraphics[width=\linewidth,height=.18\textheight,keepaspectratio]{../../figures/30_admin_import.png}
 \caption{后台数据预览与导入}
 \end{figure}
 
 
 小组积分的同分队伍继续比较相互战绩与纪律分；计算项仍相同时，页面标注同分待抽签。
+
+\section{赛事关注与规则完善}
+四场省略开赛时间的比赛按FIFA Training Centre逐场报告核对，记录日期、双方、当地时间及UTC。解析器按明确记录取值；重新导入保持64场、831名球员及438项事件。事件保留黄牌、两黄变红与直接红牌，单人单场纪律分分别按1、3、4、5四类扣分规则计算。
+
+MatchNotificationService为比赛状态生成摘要，NotificationService通过dedup\_key唯一索引登记通知并投递邮件。新增比赛收藏、后台比赛更新和导入事务提交触发通知，接收人从比赛及两队收藏者合并。重复状态、重复导入及取消后重新收藏同一赛况保持去重；取消全部对应关注后停止后续更新。成员收藏页显示本人通知，后台可查看投递状态与内容。
+\begin{figure}[htbp]\centering
+\includegraphics[width=\linewidth,height=.27\textheight,keepaspectratio]{../../figures/35_match_notifications.png}
+\caption{成员查看赛事关注通知}
+\end{figure}
+\begin{figure}[htbp]\centering
+\includegraphics[width=\linewidth,height=.25\textheight,keepaspectratio]{../../figures/36_match_mail.png}
+\caption{后台赛事邮件通知预览}
+\end{figure}
+
 \end{document}

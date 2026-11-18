@@ -1,0 +1,10 @@
+{
+  "timezone": "Asia/Qatar",
+  "storage_timezone": "UTC",
+  "matches": [
+    {"date":"2022-11-29","home":"Netherlands","away":"Qatar","local_time":"18:00","utc":"2022-11-29 15:00:00","source":"https://www.fifatrainingcentre.com/media/native/world-cup-2022/report_133027.pdf"},
+    {"date":"2022-11-30","home":"Tunisia","away":"France","local_time":"18:00","utc":"2022-11-30 15:00:00","source":"https://www.fifatrainingcentre.com/media/native/world-cup-2022/report_133032.pdf"},
+    {"date":"2022-12-01","home":"Costa Rica","away":"Germany","local_time":"22:00","utc":"2022-12-01 19:00:00","source":"https://www.fifatrainingcentre.com/media/native/world-cup-2022/report_133034v2.pdf"},
+    {"date":"2022-12-02","home":"South Korea","away":"Portugal","local_time":"18:00","utc":"2022-12-02 15:00:00","source":"https://www.fifatrainingcentre.com/media/native/world-cup-2022/report_133040.pdf"}
+  ]
+}

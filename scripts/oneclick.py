@@ -30,7 +30,7 @@ if not alias.exists():run(['cmd','/c','mklink','/J',str(alias),str(L)],stdout=su
 def spawn(name,args,cwd):
  log=(L/(name+'.log')).open('ab');p=subprocess.Popen(list(map(str,args)),cwd=cwd,env={**os.environ,'WORLD_CUP_FRONT_URL':'http://127.0.0.1:8781/','WORLD_CUP_BACK_URL':'http://127.0.0.1:8782/'},stdout=log,stderr=log,creationflags=subprocess.CREATE_NO_WINDOW);return p.pid
 def ignore(src,names):
- skip={n for n in names if n in ['.git','.local','vendor','node_modules','runtime','tests','_build','__pycache__'] or n.endswith(('.log','.zip','.aux','.out','.toc'))}
+ skip={n for n in names if n.startswith('~$') or n in ['.git','.local','vendor','node_modules','runtime','tests','_build','__pycache__'] or n.endswith(('.log','.zip','.aux','.out','.toc'))}
  if Path(src).name=='config' and 'environments' not in Path(src).parts:skip|={n for n in names if n.endswith('-local.php')}
  if Path(src).resolve()==(R/'data/personal').resolve():skip-={n for n in names if n.endswith('.zip')}
  return skip

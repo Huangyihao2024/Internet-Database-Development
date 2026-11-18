@@ -18,6 +18,8 @@ stage = 'Group'
 group = None
 day = None
 last_time = None
+verified_times = json.loads((RAW / 'verified_kickoff_times.json').read_text(encoding='utf-8'))
+verified_index = {(r['date'], r['home'], r['away']): r for r in verified_times['matches']}
 month = {'Nov': 11, 'Dec': 12}
 name_re = re.compile(r'^\s*(?:(\d{1,2}:\d{2})\s+)?(.+?)\s+(\d+)-(\d+)\s*(.*?)\s+@\s+(.+?),\s*(.+?)\s*$')
 
@@ -74,8 +76,10 @@ for filename in ['worldcup_2022.txt', 'worldcup_2022_finals.txt']:
             if p:
                 penalty_h, penalty_a = int(p[1]), int(p[2])
         if not clock:
-            clock = last_time
-            warnings.append(f'{filename}:{lineno} 缺少开球时间，沿用同日上一场时间 {clock}')
+            verified = verified_index.get((day, home, away))
+            if not verified:
+                raise ValueError(f'{filename}:{lineno} 缺少已核对的开球时间')
+            clock = verified['local_time']
         if not day or not clock:
             warnings.append(f'{filename}:{lineno} 缺少日期或时间')
             continue
@@ -109,7 +113,7 @@ for m in matches:
             raw_minute=str(card['minute']).split('+')
             m['events'].append({'team':team,'player':card['name'],'minute':int(raw_minute[0]),
                                 'added_minute':int(raw_minute[1]) if len(raw_minute)>1 else 0,
-                                'type':'red_card' if card['type'] in ('R','Y/R') else 'yellow_card'})
+                                'type':{'R':'red_card','Y/R':'second_yellow_card','Y':'yellow_card'}[card['type']]})
     for shootout_index, kick in enumerate(detail.get('penalties',[]),1):
         m['events'].append({'team':None,'player':kick['name'],'minute':120,'added_minute':shootout_index,
                             'type':'shootout_miss' if kick.get('note')=='missed' else 'shootout_goal'})

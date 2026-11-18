@@ -45,7 +45,7 @@ for cls,(table,required,unique) in models.items():
         if length:length_rules+=f"        [['{name}'], 'string', 'max'=>{length[1]}],\n"
     extra_rules={
         'FootballMatch':"        [['status'], 'in', 'range'=>['scheduled','finished','postponed']],\n        [['away_team_id'], 'compare', 'compareAttribute'=>'home_team_id', 'operator'=>'!='],\n",
-        'MatchEvent':"        [['type'], 'in', 'range'=>['goal','penalty_goal','own_goal','yellow_card','red_card','shootout_goal','shootout_miss']],\n",
+        'MatchEvent':"        [['type'], 'in', 'range'=>['goal','penalty_goal','own_goal','yellow_card','second_yellow_card','red_card','shootout_goal','shootout_miss']],\n",
         'Squad':"        [['shirt_number'], 'integer', 'min'=>1, 'max'=>99],\n",
     }.get(cls,'')
     rel = ''

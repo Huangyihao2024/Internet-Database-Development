@@ -1,0 +1,436 @@
+\documentclass[UTF8,a4paper,11pt,fontset=windows]{ctexart}
+\usepackage[margin=2.1cm]{geometry}
+\usepackage{graphicx,float,booktabs,tabularx,fancyhdr,xurl,fvextra}
+\usepackage{longtable,pdflscape}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parskip}{.25em}\setlength{\emergencystretch}{2em}
+\renewcommand{\arraystretch}{1.2}\raggedbottom
+\ctexset{section={format={\large\bfseries\raggedright},beforeskip=1.2ex,afterskip=.6ex}}
+\linespread{1.12}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{互联网数据库开发 · 绿茵数据团队}
+\fancyhead[R]{绿茵视界}\fancyfoot[C]{\thepage}\setlength{\headheight}{14pt}
+\begin{document}
+\begin{titlepage}\thispagestyle{empty}\centering
+\vspace*{.6cm}\includegraphics[width=.43\textwidth]{../../figures/nankai_logo_color.png}
+\vspace{.9cm}\rule{.88\textwidth}{.8pt}\par\vspace{.55cm}
+{\fontsize{27pt}{35pt}\selectfont\bfseries 互联网数据库开发课程设计\par}
+\vspace{.65cm}{\fontsize{21pt}{29pt}\selectfont\bfseries 设计文档\par}
+\vspace{.55cm}\rule{.88\textwidth}{.8pt}\par\vspace{1.1cm}
+{\Large 绿茵视界\par 世界杯赛事数据与球迷互动平台\par}
+\vspace{.65cm}{\large 绿茵数据团队\par 黄奕浩\quad 2413581\quad 组长\par 王乐之\quad 2411302\par}
+\end{titlepage}
+
+\section{系统总体设计}
+绿茵视界将世界杯数据查询与球迷交流组织在同一平台。访客浏览比赛、球队、球员、积分与图表；登录成员维护资料、收藏并参与讨论；管理员维护赛事和团队内容，执行数据导入、审核及通知管理。首个完整届次为2022年，包含64场比赛、32支球队、831名球员、8座球场及438项比赛事件。
+
+系统采用Yii2 Advanced的frontend、backend、common与console目录。前台和后台分别使用8781、8782端口，连接同一个MySQL数据库。Controller负责请求参数、权限与响应；Model负责字段验证、关联和查询；View输出页面并转义用户文本。公共服务集中处理统计、通知、日志和导入，避免在页面中重复业务逻辑。
+
+\subsection{模块与调用关系}
+公开页面通过控制器读取ActiveRecord及统计服务，页面筛选以GET请求提交。收藏、资料、发帖与审核通过POST写入，并校验CSRF。后台继承公共管理员控制器；命令行导入和后台导入共用同一个事务入口。动态图表通过JSON接口读取聚合结果，筛选状态与图形保持同步。
+\begin{figure}[H]\centering
+\includegraphics[width=.66\linewidth,height=.43\textheight,keepaspectratio]{../../figures/绿茵数据团队_系统模块图(2413581_2411302).png}
+\caption{系统模块与数据库调用关系}
+\end{figure}
+
+\subsection{目录与职责}
+\noindent\begin{tabularx}{\linewidth}{p{.30\linewidth}X}\toprule
+目录 & 主要职责\\\midrule
+app/frontend & 赛事浏览、统计图表、收藏通知、社区、资料与下载\\
+app/backend & 赛事维护、数据导入、内容审核、团队和通知管理\\
+app/common/models & 20表模型、字段验证和实体关联\\
+app/common/services & 统计口径、关注通知及邮件服务\\
+app/console/controllers & 数据初始化、升级、导入和文件登记\\
+data & install.sql、原始数据、团队与个人提交材料\\
+figures / docs & 页面截图、设计图源、分工与过程文档\\\bottomrule
+\end{tabularx}
+
+\section{数据库逻辑设计}
+数据库使用MySQL 8、InnoDB与utf8mb4，采用wc\_模块\_实体命名。20张业务表分为公共与社区9表、赛事与收藏11表。实体表使用独立主键，关系通过外键表达；用户与收藏目标、届次与比赛编号等自然组合使用唯一索引。表和字段均保留COMMENT，结构由data/install.sql还原。
+
+用户与个人资料、开发团队、话题、评论、通知和收藏建立关联；届次包含阶段、小组、参赛阵容和比赛；球队在比赛中分别承担主队和客队角色。阵容连接届次、球队与球员，比赛事件连接比赛、球队与球员。球员在不同届次的参赛关系由阵容表表达。
+
+\subsection{实体关系与完整性}
+用户可以发表多条话题，一条话题可以包含多条评论；回复通过parent\_id关联同一话题中的评论。国家队可以拥有多名球员，一场比赛关联两支不同球队；事件归属于一场比赛，球员关联允许为空。收藏以用户与目标为唯一组合；通知以接收人为归属，业务去重键具有唯一约束。
+
+比赛不直接保存积分和射手排名，排名根据赛果和事件计算。球队名称、球员资料与球场信息分别维护，比赛记录引用编号。外键约束阻止删除仍被引用的球队、球员和球场，管理页面反馈关联冲突。
+
+\begin{landscape}
+\begin{figure}[p]\centering
+\includegraphics[width=\linewidth,height=.84\textheight,keepaspectratio]{../../figures/37_public_er.png}
+\caption{公共与社区9表的关系；跨模块引用在图中同时列出，表名前缀均为wc\_}
+\end{figure}
+\end{landscape}
+\begin{landscape}
+\begin{figure}[p]\centering
+\includegraphics[width=\linewidth,height=.84\textheight,keepaspectratio]{../../figures/38_worldcup_er.png}
+\caption{赛事与收藏11表的关系；字段与约束见后续数据字典}
+\end{figure}
+\end{landscape}
+
+\section{核心流程与业务规则}
+\subsection{来源核对、解析与事务导入}
+OpenFootball原文提供赛果和事件，球员名单来自独立CSV。解析时统一队名和球员名称，使用source\_key定位已有事件。入库前检查64场唯一对阵、32队、8球场、172个正式进球及逐场进球事件与比分一致性。写入由一个数据库事务完成，任一引用或字段错误回滚；重复导入更新同一自然键记录。
+
+原始赛程中四场省略了开球时间，按FIFA Training Centre的逐场比赛报告核对，并保存为verified\_kickoff\_times.json。荷兰对卡塔尔、突尼斯对法国、韩国对葡萄牙为卡塔尔当地18:00，哥斯达黎加对德国为22:00。解析器按日期和双方球队匹配记录，使用Asia/Qatar转换为UTC保存。
+
+\begin{figure}[H]\centering
+\includegraphics[width=.44\linewidth,height=.48\textheight,keepaspectratio]{../../figures/绿茵数据团队_数据导入流程图(2413581_2411302).png}
+\caption{数据校验、事务导入及统计更新流程}
+\end{figure}
+
+\subsection{比分、积分与纪律分}
+比赛分别保存常规时间、加时增量和点球大战比分。正式总比分为常规与加时之和；点球大战用于展示胜负，不计入正式进球与射手榜。小组积分使用常规赛果，胜3分、平1分、负0分，依次比较总积分、净胜球、进球数、相互比赛积分、相互净胜球、相互进球数和纪律分，完全并列时显示抽签状态。
+
+纪律分按同一球员同一场比赛汇总：黄牌扣1分、两黄变红扣3分、直接红牌扣4分、黄牌后直接红牌扣5分；同一球员每场采用对应的一种扣分。源数据Y、Y/R、R分别解析为yellow\_card、second\_yellow\_card、red\_card，前台事件显示分别为黄牌、两黄变红与直接红牌。
+
+射手榜只统计goal与penalty\_goal事件，排除乌龙球和点球大战。动态图表按届次、阶段和球队筛选，输出球队进球、比赛趋势、阶段分布和球员进球对比，图表刷新从MySQL重新聚合。
+
+\subsection{社区审核与权限}
+成员提交话题、评论和回复后进入pending状态，管理员设置published后公开展示。话题编辑重新进入审核；作者可撤下自己的话题。评论回复必须指向同一话题中的公开评论。查询端根据身份和状态过滤，后台统一检查管理员角色，写操作校验CSRF，用户文本通过Html::encode输出。
+
+\subsection{赛事关注通知}
+成员新增比赛收藏时，系统发送当前赛况。管理员修改比赛的时间、球场、状态、主客队或比分，或者导入事务提交了对应字段的变化后，向该比赛与两支球队的收藏者发送更新。接收人按用户编号合并，同时关注比赛和两队也只接收一份。
+
+MatchNotificationService将比赛关键字段规范为字符串或空值，并对当前状态计算SHA256。去重键由比赛编号、接收人和状态摘要组成，由通知表唯一索引约束。重复保存、重复导入及取消后重新收藏同一赛况均复用已有通知；取消全部相关关注后不再接收后续变化。成员在“我的收藏”的“我的通知”查看内容，管理员查看接收人、渠道、状态及邮件预览。
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth,height=.30\textheight,keepaspectratio]{../../figures/35_match_notifications.png}
+\caption{成员收藏页的赛事关注通知}
+\end{figure}
+
+通知先写入站内记录，再通过NotificationService投递邮件。默认使用文件投递，记录sent或failed状态；SMTP配置放在本机配置中。社区审核与回复继续复用同一服务，业务去重键允许为空，以适配不同通知场景。
+
+\section{接口与页面设计}
+\begin{longtable}{p{.36\linewidth}p{.15\linewidth}p{.40\linewidth}}\toprule
+路由 & 方法 & 说明\\\midrule\endhead
+match/index、match/view & GET & 比赛筛选、分页、比分与事件\\
+team/index、player/index & GET & 球队和球员列表及详情关联\\
+standing/index & GET & 小组积分与射手榜\\
+statistics/data & GET & 按届次、阶段和球队返回四类图表JSON\\
+favorite/index & GET & 当前成员收藏及最近十条通知\\
+favorite/toggle & POST & 当前成员收藏切换与比赛关注通知\\
+community/create、comment & POST & 提交话题、评论与回复\\
+moderation/update & POST & 管理员审核并生成通知日志\\
+data/edit & POST & 白名单实体维护，比赛变化通知关注者\\
+import/run & POST & 管理员确认后执行事务导入\\
+notification/view & GET & 管理员查看通知内容和投递状态\\
+download/file & GET & 目录边界与SHA256校验后返回附件\\\bottomrule
+\end{longtable}
+
+前后台采用深蓝导航、绿色强调色与浅色背景，内容区按标题、筛选、列表或卡片顺序排布。桌面展示完整导航和多列信息，窄屏允许导航换行和表格横向滚动。资料、讨论及后台表单保持标签、输入框、错误反馈和提交按钮的固定顺序，状态由服务端返回。
+
+\section{20表完整数据字典}
+下列字段、类型、空值要求、索引及外键依据最终SQL结构整理。日期时间字段使用datetime，业务状态由模型范围验证及管理操作共同约束。
+
+\subsection{wc\_sys\_user：用户账户}
+\begingroup\small\setlength{\tabcolsep}{3pt}\begin{longtable}{p{.23\linewidth}p{.26\linewidth}p{.13\linewidth}p{.30\linewidth}}\toprule 字段 & SQL类型 & 空值 & 说明\\\midrule\endhead
+id & bigint & 不允许 & 主键\\
+username & varchar(64) & 不允许 & 登录名\\
+email & varchar(255) & 不允许 & 邮箱\\
+\nolinkurl{auth_key} & varchar(32) & 不允许 & 身份密钥\\
+\nolinkurl{password_hash} & varchar(255) & 不允许 & 密码哈希\\
+\nolinkurl{password_reset_token} & varchar(255) & 允许 & 重置令牌\\
+\nolinkurl{verification_token} & varchar(255) & 允许 & 验证令牌\\
+role & varchar(20) & 不允许 & 角色\\
+status & smallint & 不允许 & 账户状态\\
+\nolinkurl{created_at} & int & 不允许 & 创建时间戳\\
+\nolinkurl{updated_at} & int & 不允许 & 更新时间戳\\
+\bottomrule\end{longtable}\endgroup
+索引：唯一索引username（username）；唯一索引email（email）；唯一索引\nolinkurl{password_reset_token}（\nolinkurl{password_reset_token}）。
+
+
+\subsection{wc\_sys\_team：开发团队}
+\begingroup\small\setlength{\tabcolsep}{3pt}\begin{longtable}{p{.23\linewidth}p{.26\linewidth}p{.13\linewidth}p{.30\linewidth}}\toprule 字段 & SQL类型 & 空值 & 说明\\\midrule\endhead
+id & bigint & 不允许 & 主键\\
+name & varchar(100) & 不允许 & 团队名称\\
+description & text & 允许 & 团队介绍\\
+\nolinkurl{created_at} & datetime & 不允许 & 创建时间\\
+\nolinkurl{updated_at} & datetime & 不允许 & 更新时间\\
+\bottomrule\end{longtable}\endgroup
+索引：主键索引。
+
+
+\subsection{wc\_sys\_member：开发成员}
+\begingroup\small\setlength{\tabcolsep}{3pt}\begin{longtable}{p{.23\linewidth}p{.26\linewidth}p{.13\linewidth}p{.30\linewidth}}\toprule 字段 & SQL类型 & 空值 & 说明\\\midrule\endhead
+id & bigint & 不允许 & 主键\\
+\nolinkurl{user_id} & bigint & 不允许 & 账户编号\\
+\nolinkurl{team_id} & bigint & 不允许 & 开发团队编号\\
+\nolinkurl{display_name} & varchar(100) & 不允许 & 姓名\\
+\nolinkurl{student_number} & varchar(32) & 允许 & 学号\\
+bio & text & 允许 & 个人介绍\\
+\nolinkurl{created_at} & datetime & 不允许 & 创建时间\\
+\nolinkurl{updated_at} & datetime & 不允许 & 更新时间\\
+\bottomrule\end{longtable}\endgroup
+索引：唯一索引\nolinkurl{user_id}（\nolinkurl{user_id}）；索引\nolinkurl{team_id}（\nolinkurl{team_id}）。
+
+外键：\nolinkurl{user_id}关联\nolinkurl{wc_sys_user.id}；\nolinkurl{team_id}关联\nolinkurl{wc_sys_team.id}。
+
+\subsection{wc\_content\_announcement：公告}
+\begingroup\small\setlength{\tabcolsep}{3pt}\begin{longtable}{p{.23\linewidth}p{.26\linewidth}p{.13\linewidth}p{.30\linewidth}}\toprule 字段 & SQL类型 & 空值 & 说明\\\midrule\endhead
+id & bigint & 不允许 & 主键\\
+\nolinkurl{author_id} & bigint & 不允许 & 发布人\\
+title & varchar(200) & 不允许 & 标题\\
+content & text & 不允许 & 正文\\
+status & varchar(20) & 不允许 & 发布状态\\
+\nolinkurl{published_at} & datetime & 允许 & 发布时间\\
+\nolinkurl{created_at} & datetime & 不允许 & 创建时间\\
+\nolinkurl{updated_at} & datetime & 不允许 & 更新时间\\
+\bottomrule\end{longtable}\endgroup
+索引：索引\nolinkurl{author_id}（\nolinkurl{author_id}）。
+
+外键：\nolinkurl{author_id}关联\nolinkurl{wc_sys_user.id}。
+
+\subsection{wc\_sys\_assignment：作业文件}
+\begingroup\small\setlength{\tabcolsep}{3pt}\begin{longtable}{p{.23\linewidth}p{.26\linewidth}p{.13\linewidth}p{.30\linewidth}}\toprule 字段 & SQL类型 & 空值 & 说明\\\midrule\endhead
+id & bigint & 不允许 & 主键\\
+\nolinkurl{owner_id} & bigint & 不允许 & 所属用户\\
+scope & varchar(20) & 不允许 & team或personal\\
+title & varchar(255) & 不允许 & 文件名称\\
+\nolinkurl{relative_path} & varchar(512) & 不允许 & 相对路径\\
+sha256 & char(64) & 不允许 & 摘要\\
+\nolinkurl{created_at} & datetime & 不允许 & 创建时间\\
+\nolinkurl{updated_at} & datetime & 不允许 & 更新时间\\
+\bottomrule\end{longtable}\endgroup
+索引：索引\nolinkurl{owner_id}（\nolinkurl{owner_id}）。
+
+外键：\nolinkurl{owner_id}关联\nolinkurl{wc_sys_user.id}。
+
+\subsection{wc\_sys\_audit：操作日志}
+\begingroup\small\setlength{\tabcolsep}{3pt}\begin{longtable}{p{.23\linewidth}p{.26\linewidth}p{.13\linewidth}p{.30\linewidth}}\toprule 字段 & SQL类型 & 空值 & 说明\\\midrule\endhead
+id & bigint & 不允许 & 主键\\
+\nolinkurl{actor_id} & bigint & 不允许 & 操作人\\
+action & varchar(80) & 不允许 & 动作\\
+\nolinkurl{object_type} & varchar(80) & 不允许 & 对象类型\\
+\nolinkurl{object_id} & bigint & 允许 & 对象编号\\
+details & text & 允许 & 操作摘要\\
+\nolinkurl{created_at} & datetime & 不允许 & 创建时间\\
+\nolinkurl{updated_at} & datetime & 不允许 & 更新时间\\
+\bottomrule\end{longtable}\endgroup
+索引：索引\nolinkurl{actor_id}（\nolinkurl{actor_id}）。
+
+外键：\nolinkurl{actor_id}关联\nolinkurl{wc_sys_user.id}。
+
+\subsection{wc\_sys\_notification：通知记录}
+\begingroup\small\setlength{\tabcolsep}{3pt}\begin{longtable}{p{.23\linewidth}p{.26\linewidth}p{.13\linewidth}p{.30\linewidth}}\toprule 字段 & SQL类型 & 空值 & 说明\\\midrule\endhead
+id & bigint & 不允许 & 主键\\
+\nolinkurl{user_id} & bigint & 不允许 & 接收人\\
+subject & varchar(255) & 不允许 & 主题\\
+\nolinkurl{dedup_key} & varchar(160) & 允许 & 业务通知去重键\\
+content & text & 不允许 & 通知内容\\
+channel & varchar(20) & 不允许 & 投递渠道\\
+status & varchar(20) & 不允许 & 投递状态\\
+\nolinkurl{created_at} & datetime & 不允许 & 创建时间\\
+\nolinkurl{updated_at} & datetime & 不允许 & 更新时间\\
+\bottomrule\end{longtable}\endgroup
+索引：索引\nolinkurl{user_id}（\nolinkurl{user_id}）；唯一索引\nolinkurl{uq_notification_dedup}（\nolinkurl{dedup_key}）。
+
+外键：\nolinkurl{user_id}关联\nolinkurl{wc_sys_user.id}。
+
+\subsection{wc\_data\_tournament：世界杯届次}
+\begingroup\small\setlength{\tabcolsep}{3pt}\begin{longtable}{p{.23\linewidth}p{.26\linewidth}p{.13\linewidth}p{.30\linewidth}}\toprule 字段 & SQL类型 & 空值 & 说明\\\midrule\endhead
+id & bigint & 不允许 & 主键\\
+year & smallint & 不允许 & 年份\\
+name & varchar(160) & 不允许 & 赛事名称\\
+\nolinkurl{starts_at} & date & 不允许 & 开始日期\\
+\nolinkurl{ends_at} & date & 不允许 & 结束日期\\
+\nolinkurl{source_url} & varchar(1000) & 允许 & 来源\\
+\nolinkurl{created_at} & datetime & 不允许 & 创建时间\\
+\nolinkurl{updated_at} & datetime & 不允许 & 更新时间\\
+\bottomrule\end{longtable}\endgroup
+索引：唯一索引year（year）。
+
+
+\subsection{wc\_data\_stage：赛事阶段}
+\begingroup\small\setlength{\tabcolsep}{3pt}\begin{longtable}{p{.23\linewidth}p{.26\linewidth}p{.13\linewidth}p{.30\linewidth}}\toprule 字段 & SQL类型 & 空值 & 说明\\\midrule\endhead
+id & bigint & 不允许 & 主键\\
+\nolinkurl{tournament_id} & bigint & 不允许 & 届次编号\\
+name & varchar(80) & 不允许 & 阶段名称\\
+\nolinkurl{sort_order} & int & 不允许 & 展示顺序\\
+\nolinkurl{created_at} & datetime & 不允许 & 创建时间\\
+\nolinkurl{updated_at} & datetime & 不允许 & 更新时间\\
+\bottomrule\end{longtable}\endgroup
+索引：唯一索引\nolinkurl{tournament_id}（\nolinkurl{tournament_id,name}）。
+
+外键：\nolinkurl{tournament_id}关联\nolinkurl{wc_data_tournament.id}。
+
+\subsection{wc\_data\_group：赛事小组}
+\begingroup\small\setlength{\tabcolsep}{3pt}\begin{longtable}{p{.23\linewidth}p{.26\linewidth}p{.13\linewidth}p{.30\linewidth}}\toprule 字段 & SQL类型 & 空值 & 说明\\\midrule\endhead
+id & bigint & 不允许 & 主键\\
+\nolinkurl{tournament_id} & bigint & 不允许 & 届次编号\\
+name & varchar(20) & 不允许 & 小组名称\\
+\nolinkurl{created_at} & datetime & 不允许 & 创建时间\\
+\nolinkurl{updated_at} & datetime & 不允许 & 更新时间\\
+\bottomrule\end{longtable}\endgroup
+索引：唯一索引\nolinkurl{tournament_id}（\nolinkurl{tournament_id,name}）。
+
+外键：\nolinkurl{tournament_id}关联\nolinkurl{wc_data_tournament.id}。
+
+\subsection{wc\_data\_stadium：球场}
+\begingroup\small\setlength{\tabcolsep}{3pt}\begin{longtable}{p{.23\linewidth}p{.26\linewidth}p{.13\linewidth}p{.30\linewidth}}\toprule 字段 & SQL类型 & 空值 & 说明\\\midrule\endhead
+id & bigint & 不允许 & 主键\\
+name & varchar(160) & 不允许 & 球场名称\\
+city & varchar(100) & 不允许 & 城市\\
+capacity & int & 允许 & 容量\\
+\nolinkurl{source_url} & varchar(1000) & 允许 & 来源\\
+\nolinkurl{created_at} & datetime & 不允许 & 创建时间\\
+\nolinkurl{updated_at} & datetime & 不允许 & 更新时间\\
+\bottomrule\end{longtable}\endgroup
+索引：主键索引。
+
+
+\subsection{wc\_data\_team：国家队}
+\begingroup\small\setlength{\tabcolsep}{3pt}\begin{longtable}{p{.23\linewidth}p{.26\linewidth}p{.13\linewidth}p{.30\linewidth}}\toprule 字段 & SQL类型 & 空值 & 说明\\\midrule\endhead
+id & bigint & 不允许 & 主键\\
+name & varchar(120) & 不允许 & 队名\\
+\nolinkurl{fifa_code} & char(3) & 不允许 & FIFA代码\\
+confederation & varchar(30) & 允许 & 洲足联\\
+description & text & 允许 & 介绍\\
+\nolinkurl{created_at} & datetime & 不允许 & 创建时间\\
+\nolinkurl{updated_at} & datetime & 不允许 & 更新时间\\
+\bottomrule\end{longtable}\endgroup
+索引：唯一索引\nolinkurl{fifa_code}（\nolinkurl{fifa_code}）。
+
+
+\subsection{wc\_data\_player：球员}
+\begingroup\small\setlength{\tabcolsep}{3pt}\begin{longtable}{p{.23\linewidth}p{.26\linewidth}p{.13\linewidth}p{.30\linewidth}}\toprule 字段 & SQL类型 & 空值 & 说明\\\midrule\endhead
+id & bigint & 不允许 & 主键\\
+name & varchar(160) & 不允许 & 球员姓名\\
+\nolinkurl{nationality_team_id} & bigint & 不允许 & 国家队编号\\
+\nolinkurl{birth_date} & date & 允许 & 出生日期\\
+position & varchar(40) & 允许 & 位置\\
+\nolinkurl{source_url} & varchar(1000) & 允许 & 来源\\
+\nolinkurl{created_at} & datetime & 不允许 & 创建时间\\
+\nolinkurl{updated_at} & datetime & 不允许 & 更新时间\\
+\bottomrule\end{longtable}\endgroup
+索引：索引\nolinkurl{nationality_team_id}（\nolinkurl{nationality_team_id}）。
+
+外键：\nolinkurl{nationality_team_id}关联\nolinkurl{wc_data_team.id}。
+
+\subsection{wc\_data\_squad：参赛阵容}
+\begingroup\small\setlength{\tabcolsep}{3pt}\begin{longtable}{p{.23\linewidth}p{.26\linewidth}p{.13\linewidth}p{.30\linewidth}}\toprule 字段 & SQL类型 & 空值 & 说明\\\midrule\endhead
+id & bigint & 不允许 & 主键\\
+\nolinkurl{tournament_id} & bigint & 不允许 & 届次\\
+\nolinkurl{team_id} & bigint & 不允许 & 国家队\\
+\nolinkurl{player_id} & bigint & 不允许 & 球员\\
+\nolinkurl{group_id} & bigint & 允许 & 所属小组\\
+\nolinkurl{shirt_number} & smallint & 允许 & 球衣号码\\
+\nolinkurl{created_at} & datetime & 不允许 & 创建时间\\
+\nolinkurl{updated_at} & datetime & 不允许 & 更新时间\\
+\bottomrule\end{longtable}\endgroup
+索引：唯一索引\nolinkurl{tournament_id}（\nolinkurl{tournament_id,team_id,player_id}）；索引\nolinkurl{team_id}（\nolinkurl{team_id}）；索引\nolinkurl{player_id}（\nolinkurl{player_id}）；索引\nolinkurl{group_id}（\nolinkurl{group_id}）。
+
+外键：\nolinkurl{tournament_id}关联\nolinkurl{wc_data_tournament.id}；\nolinkurl{team_id}关联\nolinkurl{wc_data_team.id}；\nolinkurl{player_id}关联\nolinkurl{wc_data_player.id}；\nolinkurl{group_id}关联\nolinkurl{wc_data_group.id}。
+
+\subsection{wc\_data\_match：比赛}
+\begingroup\small\setlength{\tabcolsep}{3pt}\begin{longtable}{p{.23\linewidth}p{.26\linewidth}p{.13\linewidth}p{.30\linewidth}}\toprule 字段 & SQL类型 & 空值 & 说明\\\midrule\endhead
+id & bigint & 不允许 & 主键\\
+\nolinkurl{tournament_id} & bigint & 不允许 & 届次\\
+\nolinkurl{stage_id} & bigint & 不允许 & 阶段\\
+\nolinkurl{group_id} & bigint & 允许 & 小组\\
+\nolinkurl{stadium_id} & bigint & 不允许 & 球场\\
+\nolinkurl{match_number} & int & 不允许 & 届内比赛编号\\
+\nolinkurl{home_team_id} & bigint & 不允许 & 主队\\
+\nolinkurl{away_team_id} & bigint & 不允许 & 客队\\
+\nolinkurl{kicks_off_at} & datetime & 不允许 & UTC开赛时间\\
+\nolinkurl{normal_home} & smallint & 允许 & 常规主队进球\\
+\nolinkurl{normal_away} & smallint & 允许 & 常规客队进球\\
+\nolinkurl{extra_home} & smallint & 允许 & 加时主队进球\\
+\nolinkurl{extra_away} & smallint & 允许 & 加时客队进球\\
+\nolinkurl{penalty_home} & smallint & 允许 & 点球大战主队命中\\
+\nolinkurl{penalty_away} & smallint & 允许 & 点球大战客队命中\\
+status & varchar(20) & 不允许 & 比赛状态\\
+\nolinkurl{source_key} & varchar(160) & 允许 & 来源去重键\\
+\nolinkurl{created_at} & datetime & 不允许 & 创建时间\\
+\nolinkurl{updated_at} & datetime & 不允许 & 更新时间\\
+\bottomrule\end{longtable}\endgroup
+索引：唯一索引\nolinkurl{tournament_id}（\nolinkurl{tournament_id,match_number}）；唯一索引\nolinkurl{source_key}（\nolinkurl{source_key}）；索引\nolinkurl{stage_id}（\nolinkurl{stage_id}）；索引\nolinkurl{group_id}（\nolinkurl{group_id}）；索引\nolinkurl{stadium_id}（\nolinkurl{stadium_id}）；索引\nolinkurl{home_team_id}（\nolinkurl{home_team_id}）；索引\nolinkurl{away_team_id}（\nolinkurl{away_team_id}）。
+
+外键：\nolinkurl{tournament_id}关联\nolinkurl{wc_data_tournament.id}；\nolinkurl{stage_id}关联\nolinkurl{wc_data_stage.id}；\nolinkurl{group_id}关联\nolinkurl{wc_data_group.id}；\nolinkurl{stadium_id}关联\nolinkurl{wc_data_stadium.id}；\nolinkurl{home_team_id}关联\nolinkurl{wc_data_team.id}；\nolinkurl{away_team_id}关联\nolinkurl{wc_data_team.id}。
+
+\subsection{wc\_data\_event：比赛事件}
+\begingroup\small\setlength{\tabcolsep}{3pt}\begin{longtable}{p{.23\linewidth}p{.26\linewidth}p{.13\linewidth}p{.30\linewidth}}\toprule 字段 & SQL类型 & 空值 & 说明\\\midrule\endhead
+id & bigint & 不允许 & 主键\\
+\nolinkurl{match_id} & bigint & 不允许 & 比赛编号\\
+\nolinkurl{player_id} & bigint & 允许 & 球员\\
+\nolinkurl{team_id} & bigint & 不允许 & 所属队\\
+minute & smallint & 不允许 & 分钟\\
+\nolinkurl{added_minute} & smallint & 不允许 & 补时分钟\\
+type & varchar(30) & 不允许 & 事件类型\\
+\nolinkurl{source_key} & varchar(160) & 允许 & 来源去重键\\
+\nolinkurl{created_at} & datetime & 不允许 & 创建时间\\
+\nolinkurl{updated_at} & datetime & 不允许 & 更新时间\\
+\bottomrule\end{longtable}\endgroup
+索引：唯一索引\nolinkurl{source_key}（\nolinkurl{source_key}）；索引\nolinkurl{match_id}（\nolinkurl{match_id}）；索引\nolinkurl{player_id}（\nolinkurl{player_id}）；索引\nolinkurl{team_id}（\nolinkurl{team_id}）。
+
+外键：\nolinkurl{match_id}关联\nolinkurl{wc_data_match.id}；\nolinkurl{player_id}关联\nolinkurl{wc_data_player.id}；\nolinkurl{team_id}关联\nolinkurl{wc_data_team.id}。
+
+\subsection{wc\_fan\_post：球迷话题}
+\begingroup\small\setlength{\tabcolsep}{3pt}\begin{longtable}{p{.23\linewidth}p{.26\linewidth}p{.13\linewidth}p{.30\linewidth}}\toprule 字段 & SQL类型 & 空值 & 说明\\\midrule\endhead
+id & bigint & 不允许 & 主键\\
+\nolinkurl{user_id} & bigint & 不允许 & 作者\\
+\nolinkurl{match_id} & bigint & 允许 & 关联比赛\\
+title & varchar(200) & 不允许 & 话题标题\\
+content & text & 不允许 & 话题内容\\
+status & varchar(20) & 不允许 & 审核状态\\
+\nolinkurl{created_at} & datetime & 不允许 & 创建时间\\
+\nolinkurl{updated_at} & datetime & 不允许 & 更新时间\\
+\bottomrule\end{longtable}\endgroup
+索引：索引\nolinkurl{user_id}（\nolinkurl{user_id}）；索引\nolinkurl{match_id}（\nolinkurl{match_id}）。
+
+外键：\nolinkurl{user_id}关联\nolinkurl{wc_sys_user.id}；\nolinkurl{match_id}关联\nolinkurl{wc_data_match.id}。
+
+\subsection{wc\_fan\_comment：话题评论及回复}
+\begingroup\small\setlength{\tabcolsep}{3pt}\begin{longtable}{p{.23\linewidth}p{.26\linewidth}p{.13\linewidth}p{.30\linewidth}}\toprule 字段 & SQL类型 & 空值 & 说明\\\midrule\endhead
+id & bigint & 不允许 & 主键\\
+\nolinkurl{post_id} & bigint & 不允许 & 话题编号\\
+\nolinkurl{user_id} & bigint & 不允许 & 作者\\
+\nolinkurl{parent_id} & bigint & 允许 & 回复对象\\
+content & text & 不允许 & 评论内容\\
+status & varchar(20) & 不允许 & 审核状态\\
+\nolinkurl{created_at} & datetime & 不允许 & 创建时间\\
+\nolinkurl{updated_at} & datetime & 不允许 & 更新时间\\
+\bottomrule\end{longtable}\endgroup
+索引：索引\nolinkurl{post_id}（\nolinkurl{post_id}）；索引\nolinkurl{user_id}（\nolinkurl{user_id}）；索引\nolinkurl{parent_id}（\nolinkurl{parent_id}）。
+
+外键：\nolinkurl{post_id}关联\nolinkurl{wc_fan_post.id}；\nolinkurl{user_id}关联\nolinkurl{wc_sys_user.id}；\nolinkurl{parent_id}关联\nolinkurl{wc_fan_comment.id}。
+
+\subsection{wc\_fan\_team\_favorite：球队收藏}
+\begingroup\small\setlength{\tabcolsep}{3pt}\begin{longtable}{p{.23\linewidth}p{.26\linewidth}p{.13\linewidth}p{.30\linewidth}}\toprule 字段 & SQL类型 & 空值 & 说明\\\midrule\endhead
+id & bigint & 不允许 & 主键\\
+\nolinkurl{user_id} & bigint & 不允许 & 用户\\
+\nolinkurl{team_id} & bigint & 不允许 & 球队\\
+\nolinkurl{created_at} & datetime & 不允许 & 创建时间\\
+\nolinkurl{updated_at} & datetime & 不允许 & 更新时间\\
+\bottomrule\end{longtable}\endgroup
+索引：唯一索引\nolinkurl{user_id}（\nolinkurl{user_id,team_id}）；索引\nolinkurl{team_id}（\nolinkurl{team_id}）。
+
+外键：\nolinkurl{user_id}关联\nolinkurl{wc_sys_user.id}；\nolinkurl{team_id}关联\nolinkurl{wc_data_team.id}。
+
+\subsection{wc\_fan\_match\_favorite：比赛收藏}
+\begingroup\small\setlength{\tabcolsep}{3pt}\begin{longtable}{p{.23\linewidth}p{.26\linewidth}p{.13\linewidth}p{.30\linewidth}}\toprule 字段 & SQL类型 & 空值 & 说明\\\midrule\endhead
+id & bigint & 不允许 & 主键\\
+\nolinkurl{user_id} & bigint & 不允许 & 用户\\
+\nolinkurl{match_id} & bigint & 不允许 & 比赛\\
+\nolinkurl{created_at} & datetime & 不允许 & 创建时间\\
+\nolinkurl{updated_at} & datetime & 不允许 & 更新时间\\
+\bottomrule\end{longtable}\endgroup
+索引：唯一索引\nolinkurl{user_id}（\nolinkurl{user_id,match_id}）；索引\nolinkurl{match_id}（\nolinkurl{match_id}）。
+
+外键：\nolinkurl{user_id}关联\nolinkurl{wc_sys_user.id}；\nolinkurl{match_id}关联\nolinkurl{wc_data_match.id}。
+
+\section{部署、维护与验证}
+Windows双击一键部署.cmd后，脚本校验原始数据，准备独立数据库、生成本机配置，首次导入赛事并启动前后台。重复运行保留现有数据库，升级命令为通知去重字段及唯一索引执行幂等升级。SQL结构位于data/install.sql，账号、口令、依赖和运行日志留在本机忽略目录。
+
+业务验证覆盖四场时间与UTC转换、七种纪律分输入组合、重复赛况通知去重、比赛与球队关注者合并、取消关注、无变更保存、文件邮件投递及成员通知展示。回归检查64场比赛、831名球员和438项事件保持一致，积分榜、射手榜、图表筛选及下载入口正常返回。桌面和窄屏检查通知卡片及内容换行。
+
+\section{数据与规则来源}
+赛果及事件来源为OpenFootball 2022数据，球员名单来自stiles/world-cup的2022球员CSV，URL、许可及SHA256记录见data/raw/sources.json。四场开球时间来源为FIFA Training Centre比赛报告，完整URL记录在data/raw/verified\_kickoff\_times.json。
+
+\begin{itemize}
+\item FIFA 2022纪律分规则：\url{https://www.fifa.com/en/articles/ten-queries-about-qatar-2022-world-cup/}。
+\item 荷兰对卡塔尔：\url{https://www.fifatrainingcentre.com/media/native/world-cup-2022/report_133027.pdf}。
+\item 突尼斯对法国：\url{https://www.fifatrainingcentre.com/media/native/world-cup-2022/report_133032.pdf}。
+\item 哥斯达黎加对德国：\url{https://www.fifatrainingcentre.com/media/native/world-cup-2022/report_133034v2.pdf}。
+\item 韩国对葡萄牙：\url{https://www.fifatrainingcentre.com/media/native/world-cup-2022/report_133040.pdf}。
+\end{itemize}
+\end{document}

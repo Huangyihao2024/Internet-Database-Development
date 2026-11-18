@@ -51,14 +51,16 @@ class WorldcupImportController extends Controller {
                 $groups[$letter]=$this->upsert('wc_data_group',['tournament_id'=>$t,'name'=>$letter],[]);
                 foreach ($names as $name) $teams[$name]=$this->upsert('wc_data_team',['fifa_code'=>$this->code($name,$players)],['name'=>$name]);
             }
-            $stadiums=[];$matchIds=[];
+            $stadiums=[];$matchIds=[];$changedMatches=[];
             foreach ($data['matches'] as $i=>$m) {
                 $venue=$m['stadium'].'|'.$m['city'];
                 $stadiums[$venue]??=$this->upsert('wc_data_stadium',['name'=>$m['stadium'],'city'=>$m['city']],['source_url'=>'https://github.com/openfootball/worldcup/blob/master/2022--qatar/cup.txt']);
                 $kick=(new \DateTimeImmutable($m['date'].' '.$m['time'],new \DateTimeZone('Asia/Qatar')))->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
                 $values=['stage_id'=>$stages[$m['stage']],'group_id'=>$m['group']?$groups[$m['group']]:null,'stadium_id'=>$stadiums[$venue],'home_team_id'=>$teams[$m['home']],'away_team_id'=>$teams[$m['away']],'kicks_off_at'=>$kick,'status'=>'finished','source_key'=>'openfootball:2022:'.($i+1)];
                 foreach (['normal_home','normal_away','extra_home','extra_away','penalty_home','penalty_away'] as $field) $values[$field]=$m[$field];
-                $matchIds[]=$this->upsert('wc_data_match',['tournament_id'=>$t,'match_number'=>$i+1],$values);
+                $previous=(new \yii\db\Query())->from('wc_data_match')->where(['tournament_id'=>$t,'match_number'=>$i+1])->one();
+                $matchId=$this->upsert('wc_data_match',['tournament_id'=>$t,'match_number'=>$i+1],$values);$matchIds[]=$matchId;
+                if($previous && \common\services\MatchNotificationService::snapshot($previous)!==\common\services\MatchNotificationService::snapshot(array_replace($previous,$values)))$changedMatches[$matchId]=$previous;
             }
             $playerIds=[];
             foreach ($players as $row) {
@@ -79,8 +81,13 @@ class WorldcupImportController extends Controller {
                 $eventCount++;
             }
             if ($unmatched) throw new \RuntimeException('事件球员无法匹配：'.implode('；',array_slice($unmatched,0,12)).'，共'.count($unmatched).'项');
-            $tx->commit();return [0,"导入完成：64场、32队、".count($players)."名球员、{$eventCount}项事件。"];
-        } catch (\Throwable $e) {if ($tx!==null)$tx->rollBack();return [1,'导入回滚：'.$e->getMessage()];}
+            $tx->commit();
+            foreach($changedMatches as $id=>$before)try{
+                $match=\common\models\FootballMatch::findOne($id);
+                \common\services\MatchNotificationService::notifyFollowers($match,$before);
+            }catch(\Throwable $e){Yii::error(['event'=>'import_notification_failed','match_id'=>$id],'team.mail');}
+            return [0,"导入完成：64场、32队、".count($players)."名球员、{$eventCount}项事件。"];
+        } catch (\Throwable $e) {if ($tx!==null && $tx->isActive)$tx->rollBack();return [1,'导入回滚：'.$e->getMessage()];}
     }
     /** 按球队来源代码确定唯一标识。 */
     private function code(string $name,array $players): string {
